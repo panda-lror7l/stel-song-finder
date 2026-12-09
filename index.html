@@ -419,9 +419,27 @@ function ytUrl(s) {
   return `https://www.youtube.com/watch?v=${s.videoId}${t}`;
 }
 
+function spread(items) {
+  // 같은 영상 것만 잔뜩 나오지 않게 영상별로 한 곡씩 돌아가며 섞기
+  const groups = new Map();
+  for (const s of items) {
+    if (!groups.has(s.videoId)) groups.set(s.videoId, []);
+    groups.get(s.videoId).push(s);
+  }
+  const lists = [...groups.values()];
+  const out = [];
+  for (let i = 0, go = true; go; i++) {
+    go = false;
+    for (const g of lists) {
+      if (g[i]) { out.push(g[i]); go = true; }
+    }
+  }
+  return out;
+}
+
 function render() {
   const res = search();
-  state.view = res.items;
+  state.view = state.q.trim() ? res.items : spread(res.items);
   state.shown = 0;
 
   el("fuzzyNote").classList.toggle("show", res.fuzzy && res.items.length > 0);
