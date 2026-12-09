@@ -345,7 +345,7 @@ function search() {
 function highlight(text, q) {
   const raw = (q || "").trim();
   if (!raw) return esc(text);
-  const parts = tokens(raw).filter((t) => t.length >= 1).sort((a, b) => b.length - a.length);
+  const parts = tokens(raw).filter((t) => norm(t).length >= 2).sort((a, b) => b.length - a.length);
   if (!parts.length) return esc(text);
   let html = esc(text);
   for (const p of parts) {
