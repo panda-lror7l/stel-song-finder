@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d0f14">
+<title>스텔 노래찾기</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --bg-soft: #151922;
+    --card: #171c26;
+    --card-hi: #1d2330;
+    --line: #262d3b;
+    --text: #e9edf5;
+    --dim: #8f9aae;
+    --dim2: #6d778a;
+    --accent: #8b7dff;
+    --accent-soft: rgba(139, 125, 255, .14);
+    --warn: #ffc46b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
+                 "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 14px; }
+
+  header { padding: calc(18px + env(safe-area-inset-top)) 0 6px; }
+  .brand { display: flex; align-items: baseline; gap: 8px; }
+  .brand h1 { margin: 0; font-size: 21px; letter-spacing: -.4px; font-weight: 800; }
+  .brand span { font-size: 12px; color: var(--dim2); }
+
+  .search { position: relative; margin-top: 12px; }
+  .search input {
+    width: 100%;
+    padding: 13px 42px 13px 40px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--bg-soft);
+    color: var(--text);
+    font-size: 16px;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .search input:focus { border-color: var(--accent); background: #12161e; }
+  .search input::placeholder { color: var(--dim2); }
+  .search .ico { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--dim2); font-size: 15px; }
+  .search .clear {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    border: 0; background: transparent; color: var(--dim2);
+    font-size: 17px; padding: 6px 8px; cursor: pointer; display: none;
+  }
+  .search.has-value .clear { display: block; }
+
+  .filters { margin-top: 12px; display: grid; gap: 8px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto;
+    border: 1px solid var(--line);
+    background: var(--bg-soft);
+    color: var(--dim);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .chip.on { background: var(--accent-soft); border-color: rgba(139,125,255,.55); color: #cfc8ff; }
+  .chip.hidden { display: none; }
+
+  .yt {
+    margin-top: 16px;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, #161b25, #12161e);
+    border-radius: 16px;
+    padding: 13px 14px 14px;
+  }
+  .yt h2 { margin: 0 0 2px; font-size: 14px; font-weight: 700; }
+  .yt p { margin: 0 0 10px; font-size: 12px; color: var(--dim2); }
+  .yt-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+  .yt-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    border: 1px solid var(--line); background: var(--card-hi);
+    color: var(--text); border-radius: 10px; padding: 8px 11px;
+    font-size: 12.5px; cursor: pointer; font-family: inherit;
+  }
+  .yt-btn:hover { border-color: var(--accent); color: #d8d3ff; }
+
+  .banner {
+    margin-top: 14px;
+    display: none;
+    border: 1px solid rgba(255,196,107,.32);
+    background: rgba(255,196,107,.09);
+    color: #ffd79a;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .banner.show { display: block; }
+  .count { margin: 14px 2px 8px; font-size: 12px; color: var(--dim2); }
+
+  .list { display: grid; gap: 9px; }
+  .card {
+    display: flex; gap: 11px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 9px;
+    align-items: flex-start;
+  }
+  .card:hover { background: var(--card-hi); }
+  .thumb {
+    position: relative; flex: 0 0 116px; width: 116px; height: 68px;
+    border-radius: 9px; overflow: hidden; background: #0a0c11;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .95; }
+  .thumb .go {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    background: rgba(0,0,0,.22); color: #fff; font-size: 15px;
+  }
+  .meta { min-width: 0; flex: 1; }
+  .song { font-size: 14.5px; font-weight: 600; line-height: 1.32; word-break: break-word; }
+  .song mark { background: rgba(139,125,255,.28); color: #e5e1ff; border-radius: 3px; padding: 0 1px; }
+  .sub { margin-top: 4px; font-size: 11.5px; color: var(--dim2); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge {
+    font-size: 10.5px; padding: 1.5px 7px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim); white-space: nowrap;
+  }
+  .badge.time { color: #b9d5ff; border-color: rgba(120,170,255,.35); background: rgba(120,170,255,.1); }
+  .badge.cover { color: #c8f0c9; border-color: rgba(120,220,150,.3); background: rgba(120,220,150,.09); }
+  .badge.original { color: #ffd7a8; border-color: rgba(255,190,120,.32); background: rgba(255,190,120,.1); }
+  .badge.clip { color: #e3c6ff; border-color: rgba(200,150,255,.3); background: rgba(200,150,255,.09); }
+  .member { font-size: 11.5px; font-weight: 700; }
+  .vtitle { margin-top: 3px; font-size: 11px; color: #5f6a7d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actions { margin-top: 6px; display: flex; gap: 6px; }
+  .mini {
+    border: 1px solid var(--line); background: transparent; color: var(--dim);
+    border-radius: 8px; padding: 4px 9px; font-size: 11.5px; cursor: pointer; font-family: inherit;
+  }
+  .mini:hover { color: var(--text); border-color: var(--accent); }
+  .mini.on { color: #cfc8ff; border-color: rgba(139,125,255,.55); background: var(--accent-soft); }
+
+  .player { margin: 8px 0 0; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #000; display: block; }
+
+  .empty { text-align: center; color: var(--dim2); padding: 44px 10px; font-size: 13.5px; }
+  .empty b { display: block; color: var(--dim); font-size: 14.5px; margin-bottom: 6px; font-weight: 600; }
+
+  #more {
+    display: none; width: 100%; margin-top: 12px; padding: 12px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg-soft); color: var(--dim); font-size: 13px;
+    cursor: pointer; font-family: inherit;
+  }
+  #more.show { display: block; }
+
+  footer {
+    margin-top: 26px; padding-top: 14px;
+    border-top: 1px solid var(--line);
+    color: var(--dim2); font-size: 11.5px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  footer .top { color: #7d8798; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>스텔 노래찾기</h1>
+      <span>커버 · 오리지널 · 노래방 타임스탬프</span>
+    </div>
+    <div class="search" id="searchBox">
+      <span class="ico">🔍</span>
+      <input id="q" type="search" placeholder="곡명이나 멤버로 찾아보기" autocomplete="off" autocorrect="off"
+             autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <button class="clear" id="clear" aria-label="지우기">✕</button>
+    </div>
+  </header>
+
+  <div class="filters">
+    <div class="chips" id="typeChips"></div>
+    <div class="chips" id="memberChips"></div>
+  </div>
+
+  <section class="yt">
+    <h2>🌐 유튜브 전체에서 찾기</h2>
+    <p>여기 없는 팬 클립이나 키리누키는 유튜브에서 바로 찾아요.</p>
+    <div class="yt-btns">
+      <a class="yt-btn" id="ytAll" target="_blank" rel="noopener">전체 검색 ↗</a>
+      <a class="yt-btn" id="ytLive" target="_blank" rel="noopener">노래 · 라이브 ↗</a>
+      <a class="yt-btn" id="ytClip" target="_blank" rel="noopener">커버 · 클립 ↗</a>
+    </div>
+  </section>
+
+  <div class="banner" id="fuzzyNote">검색하신 노래는 없고, 비슷한 단어가 들어간 노래는 있어요</div>
+  <div class="count" id="count"></div>
+  <div class="list" id="list"></div>
+  <div class="empty" id="empty" style="display:none">
+    <b>일치하는 노래가 없어요</b>
+    검색어를 줄이거나 위의 ‘유튜브 전체에서 찾기’를 눌러보세요.
+  </div>
+  <button id="more">더 보기</button>
+
+  <footer>
+    <div class="top" id="updated">불러오는 중…</div>
+    <div>개인이 만든 검색 페이지예요. 스텔라이브 공식 페이지가 아닙니다.</div>
+  </footer>
+</div>
+
+<script>
+const TYPES = [
+  { key: "all", label: "전체" },
+  { key: "song", label: "커버·오리지널" },
+  { key: "clip", label: "라이브 클립" },
+  { key: "live", label: "라이브 타임스탬프" }
+];
+
+const MEMBERS = [
+  { key: "all", label: "전체", full: "스텔라이브" },
+  { key: "강지", label: "강지", full: "강지" },
+  { key: "유니", label: "유니", full: "아야츠노 유니" },
+  { key: "후야", label: "후야", full: "사키하네 후야" },
+  { key: "히나", label: "히나", full: "시라유키 히나" },
+  { key: "마시로", label: "마시로", full: "네네코 마시로" },
+  { key: "리제", label: "리제", full: "아카네 리제" },
+  { key: "타비", label: "타비", full: "아라하시 타비" },
+  { key: "시부키", label: "시부키", full: "텐코 시부키" },
+  { key: "린", label: "린", full: "아오쿠모 린" },
+  { key: "나나", label: "나나", full: "하나코 나나" },
+  { key: "리코", label: "리코", full: "유즈하 리코" },
+  { key: "토아", label: "토아", full: "시즈키 토아" },
+  { key: "랑", label: "랑", full: "코가네 랑" },
+  { key: "히요리", label: "히요리", full: "하나요 히요리" },
+  { key: "메리", label: "메리", full: "토키노 메리" },
+  { key: "공식", label: "공식", full: "스텔라이브" }
+];
+
+const COLOR = {
+  강지: "#7fb6ff", 리제: "#ff9fc1", 유니: "#c9a6ff", 히나: "#9fd8ff", 린: "#a7e3c1",
+  타비: "#ffb277", 시부키: "#ff9d8a", 리코: "#8fe0d6", 나나: "#ffd07a", 메리: "#d5b7ff",
+  마시로: "#b9c4d6", 후야: "#9de6a6", 히요리: "#ffc6d9", 토아: "#a9b7ff", 랑: "#e0c48f",
+  공식: "#a8b0c2"
+};
+
+const TYPE_LABEL = { cover: "커버", original: "오리지널", live_clip: "라이브 클립", live_timestamp: "라이브" };
+const TYPE_CLASS = { cover: "cover", original: "original", live_clip: "clip", live_timestamp: "time" };
+const PAGE = 40;
+
+const state = { q: "", type: "all", member: "all", songs: [], view: [], shown: 0 };
+
+const el = (id) => document.getElementById(id);
+const norm = (s) => (s || "").toLowerCase()
+  .replace(/[\s\u00a0·・.,!?'"`()\[\]{}<>~\-–—_/\\|:;+*#@&%^]/g, "");
+const tokens = (s) => (s || "").toLowerCase().split(/\s+/).filter(Boolean);
+
+function esc(s) {
+  return (s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function buildChips() {
+  const tBox = el("typeChips");
+  TYPES.forEach((t) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (t.key === "all" ? " on" : "");
+    b.textContent = t.label;
+    b.onclick = () => { state.type = t.key; markChips(); render(); };
+    b.dataset.kind = "type"; b.dataset.key = t.key;
+    tBox.appendChild(b);
+  });
+  const mBox = el("memberChips");
+  MEMBERS.forEach((m) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (m.key === "all" ? " on" : "");
+    b.textContent = m.label;
+    b.onclick = () => { state.member = m.key; markChips(); render(); };
+    b.dataset.kind = "member"; b.dataset.key = m.key;
+    mBox.appendChild(b);
+  });
+}
+
+function markChips() {
+  document.querySelectorAll('.chip[data-kind="type"]').forEach((b) => b.classList.toggle("on", b.dataset.key === state.type));
+  document.querySelectorAll('.chip[data-kind="member"]').forEach((b) => b.classList.toggle("on", b.dataset.key === state.member));
+}
+
+function typeMatch(s) {
+  if (state.type === "all") return true;
+  if (state.type === "song") return s.type === "cover" || s.type === "original";
+  if (state.type === "clip") return s.type === "live_clip";
+  return s.type === "live_timestamp";
+}
+
+function memberMatch(s) {
+  return state.member === "all" || s.member === state.member;
+}
+
+function hay(s) {
+  return s._hay || (s._hay = norm(s.title + " " + s.videoTitle + " " + s.member));
+}
+
+function search() {
+  const raw = state.q.trim();
+  const base = state.songs.filter((s) => typeMatch(s) && memberMatch(s));
+  if (!raw) return { items: base, fuzzy: false, query: "" };
+
+  const qn = norm(raw);
+  const ts = tokens(raw);
+  const strong = ts.filter((t) => t.length >= 2);
+  const exact = [];
+  for (const s of base) {
+    const h = hay(s);
+    if (qn && h.includes(qn)) { exact.push(s); continue; }
+    if (strong.length && strong.every((t) => h.includes(norm(t)))) exact.push(s);
+  }
+  if (exact.length) return { items: exact, fuzzy: false, query: raw };
+
+  // 못 찾으면 단어 하나라도 걸리는 곡을 모아서 겹치는 개수 순으로
+  const pool = strong.length ? strong : ts;
+  const scored = [];
+  for (const s of base) {
+    const h = hay(s);
+    let hit = 0;
+    let len = 0;
+    for (const t of pool) {
+      const tt = norm(t);
+      if (tt && h.includes(tt)) { hit++; len += tt.length; }
+    }
+    if (hit) scored.push([hit, len, s]);
+  }
+  scored.sort((a, b) => b[0] - a[0] || b[1] - a[1] || (b[2].publishedAt || "").localeCompare(a[2].publishedAt || ""));
+  return { items: scored.map((x) => x[2]), fuzzy: true, query: raw };
+}
+
+function highlight(text, q) {
+  const raw = (q || "").trim();
+  if (!raw) return esc(text);
+  const parts = tokens(raw).filter((t) => t.length >= 1).sort((a, b) => b.length - a.length);
+  if (!parts.length) return esc(text);
+  let html = esc(text);
+  for (const p of parts) {
+    const safe = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    html = html.replace(new RegExp("(" + safe + ")", "gi"), "<mark>$1</mark>");
+  }
+  return html;
+}
+
+function fmtDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function card(s, q) {
+  const wrap = document.createElement("div");
+  wrap.className = "card";
+
+  const thumb = document.createElement("a");
+  thumb.className = "thumb";
+  thumb.href = ytUrl(s);
+  thumb.target = "_blank";
+  thumb.rel = "noopener";
+  thumb.innerHTML = `<img loading="lazy" src="${s.thumbnail}" alt=""><span class="go">▶</span>`;
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const badge = TYPE_CLASS[s.type] || "time";
+  const time = s.timeLabel ? `<span class="badge time">${esc(s.timeLabel)}</span>` : "";
+  meta.innerHTML =
+    `<div class="song">${highlight(s.title, q)}</div>` +
+    `<div class="sub">` +
+      `<span class="member" style="color:${COLOR[s.member] || "#9aa4b8"}">${esc(s.member)}</span>` +
+      `<span class="badge ${badge}">${TYPE_LABEL[s.type] || s.type}</span>` +
+      time +
+      `<span>${fmtDate(s.publishedAt)}</span>` +
+    `</div>` +
+    `<div class="vtitle">${esc(s.videoTitle)}</div>` +
+    `<div class="actions">` +
+      `<a class="mini" href="${ytUrl(s)}" target="_blank" rel="noopener">유튜브에서 열기</a>` +
+      `<button class="mini play">미리듣기</button>` +
+    `</div>`;
+
+  const btn = meta.querySelector(".play");
+  btn.onclick = () => {
+    const on = btn.classList.toggle("on");
+    if (on) {
+      btn.textContent = "닫기";
+      const iframe = document.createElement("iframe");
+      iframe.className = "player";
+      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+      iframe.allowFullscreen = true;
+      iframe.src = `https://www.youtube.com/embed/${s.videoId}?start=${s.startSec || 0}&autoplay=1&rel=0`;
+      wrap.appendChild(iframe);
+    } else {
+      btn.textContent = "미리듣기";
+      const f = wrap.querySelector(".player");
+      if (f) f.remove();
+    }
+  };
+
+  wrap.appendChild(thumb);
+  wrap.appendChild(meta);
+  return wrap;
+}
+
+function ytUrl(s) {
+  const t = s.startSec ? `&t=${s.startSec}s` : "";
+  return `https://www.youtube.com/watch?v=${s.videoId}${t}`;
+}
+
+function render() {
+  const res = search();
+  state.view = res.items;
+  state.shown = 0;
+
+  el("fuzzyNote").classList.toggle("show", res.fuzzy && res.items.length > 0);
+  el("list").innerHTML = "";
+  el("empty").style.display = res.items.length ? "none" : "block";
+  el("count").textContent = res.items.length ? `총 ${res.items.length.toLocaleString()}곡` : "";
+
+  const member = MEMBERS.find((m) => m.key === state.member) || MEMBERS[0];
+  const q = state.q.trim();
+  const one = `${member.full} ${q}`.trim();
+  el("ytAll").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(one);
+  el("ytLive").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(one + " 노래 OR 라이브");
+  el("ytClip").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(one + " cover OR 클립");
+
+  more();
+}
+
+function more() {
+  const list = el("list");
+  const slice = state.view.slice(state.shown, state.shown + PAGE);
+  const frag = document.createDocumentFragment();
+  slice.forEach((s) => frag.appendChild(card(s, state.q)));
+  list.appendChild(frag);
+  state.shown += slice.length;
+  el("more").classList.toggle("show", state.shown < state.view.length);
+  el("more").textContent = `더 보기 (${state.shown.toLocaleString()} / ${state.view.length.toLocaleString()})`;
+}
+
+function bind() {
+  const input = el("q");
+  const box = el("searchBox");
+  let timer = null;
+  input.addEventListener("input", () => {
+    state.q = input.value;
+    box.classList.toggle("has-value", !!input.value);
+    clearTimeout(timer);
+    timer = setTimeout(render, 90);
+  });
+  input.addEventListener("search", () => { state.q = input.value; render(); });
+  el("clear").onclick = () => {
+    input.value = "";
+    state.q = "";
+    box.classList.remove("has-value");
+    input.focus();
+    render();
+  };
+  el("more").onclick = more;
+}
+
+function fmtStamp(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  const kst = new Date(d.getTime() + 9 * 3600 * 1000);
+  return `${kst.getUTCFullYear()}-${p(kst.getUTCMonth() + 1)}-${p(kst.getUTCDate())} ${p(kst.getUTCHours())}:${p(kst.getUTCMinutes())} 기준`;
+}
+
+async function boot() {
+  buildChips();
+  bind();
+  try {
+    const res = await fetch("data/songs.json", { cache: "no-cache" });
+    const data = await res.json();
+    state.songs = data.songs || [];
+    el("updated").textContent = `마지막 업데이트 ${fmtStamp(data.generatedAt)} · ${state.songs.length.toLocaleString()}곡 수록`;
+    render();
+  } catch (e) {
+    el("updated").textContent = "목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.";
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
