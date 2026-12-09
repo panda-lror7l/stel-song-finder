@@ -236,7 +236,7 @@ NOISE = ["오프닝", "opening", "인사", "하이루", "시작합니다", "대�
          "미리보기", "예고", "티저", "트레일러", "메이킹", "비하인드", "근황", "잡소리", "토크",
          "수다", "질문", "이벤트", "추첨", "경품", "굿즈", "케이크", "디스코드", "인스타", "유튜브",
          "치지직", "오늘의", "출석", "일정", "스케줄", "정산", "숙제", "공부", "운동", "산책",
-         "요리", "먹방", "쿡방", "발성", "목풀", "목 풀", "웜업", "warm up", "기상", "인트로",
+         "요리", "먹방", "쿡방", "발성", "just chatting", "로딩", "loading", "명조 스토리", "목풀", "목 풀", "웜업", "warm up", "기상", "인트로",
          "엔딩크레딧", "크레딧", "멘트", "마무리 인사", "자리비움", "쉬는시간", "노래방 기계",
          "입장", "디코", "전말", "사건", "방송 시작", "방송 끝", "방송을 시작", "방송 마무리",
          "오픈", "1부", "2부", "3부", "4부", "휴방", "같이보기", "선곡", "신청곡 안내",
@@ -307,8 +307,9 @@ def song_title_from_video(title):
     return t or clean_text(title)
 
 
-def parse_timestamps(description, duration_sec):
+def parse_timestamps(description, duration_sec, video_title=""):
     out = []
+    vt = norm(video_title)
     if not description:
         return out
     for raw in description.splitlines():
@@ -331,6 +332,8 @@ def parse_timestamps(description, duration_sec):
         if not name or len(name) < 2 or len(name) > 70:
             continue
         if re.fullmatch(r"[\d\s:.\-–—|]+", name) or is_noise(name):
+            continue
+        if vt and len(norm(name)) >= 2 and norm(name) in vt:
             continue
         out.append((sec, name))
     return out
@@ -399,7 +402,7 @@ def build(store):
         }
 
         if stream_song_video(title) and dur >= 300:
-            stamps = parse_timestamps(v["desc"], dur)
+            stamps = parse_timestamps(v["desc"], dur, title)
             if len(stamps) >= 4 and sum(1 for _, n in stamps if looks_like_song_line(n)) >= len(stamps) * 0.6:
                 for sec, name in stamps:
                     songs.append({**base, "id": f"{vid}_{sec}", "title": name, "type": "live_timestamp",
@@ -434,7 +437,7 @@ def build(store):
             raw = []
             for c in (body or {}).get("items", []):
                 raw.append((((c.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}).get("textOriginal", ""))
-            if not any(parse_timestamps(t, videos[vid]["duration"]) for t in raw) and not (body or {}).get("disabled"):
+            if not any(parse_timestamps(t, videos[vid]["duration"], videos[vid]["title"]) for t in raw) and not (body or {}).get("disabled"):
                 body2 = api("commentThreads", {"part": "snippet", "videoId": vid, "maxResults": 100,
                                                "order": "time", "textFormat": "plainText"})
                 calls += 1
@@ -444,7 +447,7 @@ def build(store):
         v = videos[vid]
         got = []
         for text in cdata[vid]:
-            got.extend(parse_timestamps(text, v["duration"]))
+            got.extend(parse_timestamps(text, v["duration"], v["title"]))
         thumb = f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg"
         if len(got) >= 3:
             for sec, name in got:
