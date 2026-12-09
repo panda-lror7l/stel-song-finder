@@ -275,13 +275,16 @@ def is_noise(text):
     low = (text or "").strip()
     if low.startswith("~"):
         return True
+    if re.search(r"[ㅋㅎㅠㅜ]{2,}|[!?]{2,}", low):
+        return True
     return has_any(low, NOISE)
 
 
 def clean_song_line(name):
     n = name or ""
     n = re.sub(r"^[~\-–—\s]+", "", n)
-    n = re.sub(r"^\d{1,2}[.)]\s*", "", n)
+    n = re.sub(r"^\d{1,2}\s*[.)]\s*", "", n)
+    n = re.sub(r"^\d{1,2}\s+(?=\S)", "", n) if re.match(r"^\d{1,2}\s+[A-Za-z가-힣]", n) else n
     n = re.sub(r"^\d{1,2}:\d{2}(?::\d{2})?\s*", "", n)
     n = re.sub(r"^[|｜\s]+", "", n)
     n = re.sub(r"[♬♪🎵🎶]+", "", n)
@@ -425,12 +428,18 @@ def build(store):
         else:
             if calls >= COMMENT_BUDGET or units["used"] >= MAX_UNITS:
                 continue
-            body = api("commentThreads", {"part": "snippet", "videoId": vid, "maxResults": 20,
+            body = api("commentThreads", {"part": "snippet", "videoId": vid, "maxResults": 100,
                                           "order": "relevance", "textFormat": "plainText"})
             calls += 1
             raw = []
             for c in (body or {}).get("items", []):
                 raw.append((((c.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}).get("textOriginal", ""))
+            if not any(parse_timestamps(t, videos[vid]["duration"]) for t in raw) and not (body or {}).get("disabled"):
+                body2 = api("commentThreads", {"part": "snippet", "videoId": vid, "maxResults": 100,
+                                               "order": "time", "textFormat": "plainText"})
+                calls += 1
+                for c in (body2 or {}).get("items", []):
+                    raw.append((((c.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}).get("textOriginal", ""))
             cdata[vid] = raw
         v = videos[vid]
         got = []
