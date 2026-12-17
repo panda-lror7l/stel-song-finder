@@ -409,7 +409,7 @@ def song_title_from_video(title):
     t = re.sub(r"\s+\[[^\]]*$", "", t)
     t = re.sub(r"\s*(?:노래를|노래도|곡을|노래)\s*[!?.]*\s*$", "", t)
     t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+【】[]")
-    t = strip_member_credit(t) or t
+    t = strip_member_credit(t, loose=True) or t
     return t or clean_text(title)
 
 
@@ -613,15 +613,19 @@ def song_clip_video(title, duration_sec, found):
     return True
 
 
-def strip_member_credit(title):
-    """'강지 - 눈꽃', '그리운 날 - 강지'처럼 끝이나 앞에 붙은 멤버 이름을 걷어낸다."""
+def strip_member_credit(title, loose=False):
+    """'강지 - 눈꽃', '그리운 날 - 강지'처럼 끝이나 앞에 붙은 멤버 이름을 걷어낸다.
+
+    loose=True 면 구분자 없이 띄어쓰기만 된 끝부분('... cover 강지')까지 걷어낸다.
+    """
     t = (title or "").strip()
     for _, aliases in MEMBER_ALIASES:
         for a in sorted(aliases, key=len, reverse=True):
             pat = re.escape(a)
             t = re.sub(r"^\s*" + pat + r"\s*[-–—:|]\s*", "", t, flags=re.I)
             t = re.sub(r"\s*[-–—:|]\s*" + pat + r"\s*$", "", t, flags=re.I)
-            t = re.sub(r"\s+" + pat + r"\s*$", "", t, flags=re.I)
+            if loose:
+                t = re.sub(r"\s+" + pat + r"\s*$", "", t, flags=re.I)
     return t.strip()
 
 
