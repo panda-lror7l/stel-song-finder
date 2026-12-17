@@ -512,8 +512,13 @@ def classify_main(title, duration_sec):
     n = norm(title)
     if video_is_junk(title):
         return None
+    # 해시태그를 잔뜩 단 숏폼·홍보 영상은 곡 목록에서 뺌
+    if (title or "").count("#") >= 2:
+        return None
     if has_any(n, ORIG_MARK) and not has_any(n, ["cover", "커버", "カバー", "歌ってみた", "カラオケ", "노래방"]):
         if duration_sec and duration_sec > 20 * 60:
+            return None
+        if duration_sec and duration_sec < 60:
             return None
         return "original"
     if has_any(n, COVER_MARK):
@@ -523,14 +528,21 @@ def classify_main(title, duration_sec):
             return None
         return "cover"
     # '강지 - 눈꽃', '그리운 날, 그리운 널 - 강지'처럼 곡 제목에 멤버 이름만 붙은 곡
-    # ('cover'·'노래' 같은 말이 없어도 곡 영상이다)
+    # ('cover'·'노래' 같은 말이 없어도 곡 영상이다. 말줄임·물음표가 붙은 잡담 클립은 뺀다)
     if duration_sec and 60 <= duration_sec <= 12 * 60 and members_in(title) \
             and strip_member_credit(title) != title.strip():
-        if not has_any(n, NOISE) and not has_any(n, WEAK_COVER_BLOCK):
+        if not has_any(n, NOISE) and not has_any(n, WEAK_COVER_BLOCK) \
+                and not re.search(r"[?!]|\.\.\.|…", title):
             return "cover"
     # '노래' 한 단어만 있는 짧은 영상도 커버로 (잡담·게임 클립은 제외)
     if has_any(n, ["노래", "song", "불렀", "부른", "라이브", "live", "축가", "듀엣", "duet", "클립", "clip"]):
         if has_any(n, WEAK_COVER_BLOCK) or has_any(n, NOISE):
+            return None
+        if re.search(r"[?!]|\.\.\.|…", title):
+            return None
+        # 곡명 구조('가수 - 곡')나 커버·노래방 표지가 있을 때만 곡으로 본다
+        if not (has_any(n, ["cover", "커버", "カバー", "歌ってみた", "노래방", "가라오케", "カラオケ", "karaoke"])
+                or re.search(r"\s[-–—]\s|\s[|｜]\s", title)):
             return None
         if duration_sec and 45 <= duration_sec <= 12 * 60:
             return "cover"
