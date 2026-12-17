@@ -6,7 +6,7 @@ Two stages, both cache-friendly:
   build    -> data/songs.json      (classification + timestamp parsing)
 
 Only channels/playlistItems/videos/commentThreads are used (no search.list),
-so a full run costs well under the free 10,000 unit daily quota.
+so a full run stays inside the free 10,000 unit daily quota.
 """
 
 import hashlib
@@ -26,8 +26,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache")
 DATA = os.path.join(ROOT, "data")
 
-MAX_UNITS = int(os.environ.get("MAX_UNITS", "2600"))
-COMMENT_BUDGET = int(os.environ.get("COMMENT_BUDGET", "400"))
+MAX_UNITS = int(os.environ.get("MAX_UNITS", "5000"))
+COMMENT_BUDGET = int(os.environ.get("COMMENT_BUDGET", "1200"))
 
 # (channel_id, member, source)
 CHANNELS = [
@@ -63,8 +63,16 @@ CHANNELS = [
     ("UCc1rcuA00rW1S-SMOWgjl8Q", "랑", "replay"),
 ]
 
-MAIN_PAGES = 12     # up to ~600 videos per main channel
-REPLAY_PAGES = 14   # up to ~700 videos per replay channel
+# (channel_id, default member or "", label) — all checked on the live channel page
+FAN_CHANNELS = [
+    ("UCXN7c84ft1lgsO1-PS93yYQ", "리코", "이베리코의 일대기"),      # 리코 클립 팬채널
+    ("UC3ZQgHXwvfU0Aab7Sz8jqig", "리코", "리코의 노래방 아카이브"),  # 리코 라이브 커버만 모으는 팬채널
+    ("UCm4aofdqHmbuqAjaTuyE-Ow", "", "어오세 저장소"),              # 3기 라이브 완곡 저장 팬채널
+]
+
+MAIN_PAGES = 14     # up to ~700 videos per main channel
+REPLAY_PAGES = 22   # up to ~1100 videos per replay channel
+FAN_PAGES = 10      # up to ~500 videos per fan channel
 
 units = {"used": 0}
 
@@ -155,31 +163,35 @@ def collect():
             log("collect: using cached .cache/videos.json")
             return json.load(f)
 
+    targets = [(c[0], c[1], c[2], MAIN_PAGES if c[2] == "main" else REPLAY_PAGES) for c in CHANNELS]
+    targets += [(c[0], c[1], "fan", FAN_PAGES) for c in FAN_CHANNELS]
+    labels = {c[0]: c[2] for c in FAN_CHANNELS}
+
     log("== channels ==")
     ch_meta = {}
-    body = api("channels", {"part": "snippet,contentDetails", "id": ",".join(c[0] for c in CHANNELS)})
-    for it in (body or {}).get("items", []):
-        ch_meta[it["id"]] = {
-            "title": it["snippet"]["title"],
-            "uploads": it["contentDetails"]["relatedPlaylists"].get("uploads"),
-        }
-    log(f"  resolved {len(ch_meta)}/{len(CHANNELS)} channels")
+    for batch in chunks([t[0] for t in targets], 50):
+        body = api("channels", {"part": "snippet,contentDetails", "id": ",".join(batch)})
+        for it in (body or {}).get("items", []):
+            ch_meta[it["id"]] = {
+                "title": it["snippet"]["title"],
+                "uploads": it["contentDetails"]["relatedPlaylists"].get("uploads"),
+            }
+    log(f"  resolved {len(ch_meta)}/{len(targets)} channels")
 
     videos = {}
     order = []
-    for cid, member, source in CHANNELS:
+    for cid, member, source, pages in targets:
         meta = ch_meta.get(cid)
         if not meta or not meta["uploads"]:
             log(f"  ! no uploads playlist: {member}/{source} {cid}")
             continue
-        pages = MAIN_PAGES if source == "main" else REPLAY_PAGES
         items = paged("playlistItems", {"part": "snippet,contentDetails", "playlistId": meta["uploads"], "maxResults": 50}, pages)
         vids = []
         for it in items:
             vid = (it.get("contentDetails") or {}).get("videoId") or (it.get("snippet") or {}).get("resourceId", {}).get("videoId")
             if vid:
                 vids.append((vid, it.get("snippet") or {}))
-        log(f"  {member:4s}/{source:6s} {len(vids):4d} videos  [{meta['title'][:34]}]")
+        log(f"  {member or '-':4s}/{source:6s} {len(vids):4d} videos  [{meta['title'][:34]}]")
         for vid, sn in vids:
             if vid not in videos:
                 order.append(vid)
@@ -189,7 +201,7 @@ def collect():
                 "publishedAt": sn.get("publishedAt", ""),
                 "member": member,
                 "source": source,
-                "channel": meta["title"],
+                "channel": labels.get(cid) or meta["title"],
                 "duration": 0,
             }
     log(f"  unique videos: {len(videos)} units={units['used']}")
@@ -240,17 +252,64 @@ NOISE = ["오프닝", "opening", "인사", "하이루", "시작합니다", "대�
          "엔딩크레딧", "크레딧", "멘트", "마무리 인사", "자리비움", "쉬는시간", "노래방 기계",
          "입장", "디코", "전말", "사건", "방송 시작", "방송 끝", "방송을 시작", "방송 마무리",
          "오픈", "1부", "2부", "3부", "4부", "휴방", "같이보기", "선곡", "신청곡 안내",
-         "마이크", "세팅", "음질", "카메라", "설명회", "모집", "데뷔", "티저", "하이라이트"]
+         "마이크", "세팅", "음질", "카메라", "설명회", "모집", "데뷔", "티저", "하이라이트",
+         "타임라인", "챕터", "chapter", "다시보기 구간", "본편", "풀영상"]
 
-COVER_MARK = ["cover", "커버", "カバー", "歌ってみた", "불러보았다", "불러봄", "불러봤", "노래방",
-              "가라오케", "カラオケ", "karaoke", "메들리", "メドレー", "medley", "듀엣", "duet",
-              "노래 모음", "노래모음", "정식음원", "풀버전"]
+COVER_MARK = ["cover", "커버", "カバー", "歌ってみた", "불러보았다", "불러봄", "불러봤",
+              "불렀습니다", "불러봤습니다", "불러 봤", "노래방", "가라오케", "カラオケ", "karaoke",
+              "메들리", "メドレー", "medley", "듀엣", "duet", "노래 모음", "노래모음", "정식음원",
+              "풀버전", "노래 커버", "커버곡", "노래해봄", "노래 불러"]
 ORIG_MARK = ["original", "오리지널", "オリジナル", "official mv", "official m/v", "m/v", "mv",
              "디지털 싱글", "digital single", "오리지널곡"]
 STREAM_MARK = ["노래방", "가라오케", "カラオケ", "歌枠", "歌配信", "노래 모음", "노래모음", "셋리스트",
                "setlist", "노래뱅", "노래방송", "노래 방송", "karaoke"]
+# '노래방'이라는 말 없이 '노래부르기'처럼만 적힌 다시보기까지 노래 방송으로 본다
+SING_MARK = STREAM_MARK + ["노래부르", "노래 부르", "노래불러", "노래 불러", "부르기", "가창",
+                          "노래함", "노래 함", "singing"]
+SING_BLOCK = ["노래 추천", "노래 듣", "노래 연습", "발성", "노래방 기계", "노래 이야기",
+              "노래 얘기", "노래 소개", "노래 취향", "신청곡 안내", "같이 보", "리액션"]
+
+# 팬 채널: 노래·커버·클립 성격만 골라 담는다
+FAN_SONG_MARK = ["cover", "커버", "カバー", "歌ってみた", "노래", "song", "불렀", "불러", "부른",
+                 "라이브", "live", "축가", "듀엣", "duet", "클립", "clip", "노래방", "가라오케",
+                 "karaoke", "메들리", "メドレー", "원곡"]
+
+# 약한 표지("노래" 한 단어, 12분 이하)를 커버로 볼 때 걸러야 하는 제목
+WEAK_COVER_BLOCK = ["노래 추천", "추천", "연습", "노래방 기계", "노래 듣", "같이 보", "리액션",
+                    "선곡", "플레이리스트", "playlist", "노래 소개", "노래 이야기", "노래 얘기",
+                    "노래 취향", "신청곡", "노래 찾", "노래 알려", "노래 틀", "노래 제목", "노래방 오픈",
+                    "노래 연습", "목풀", "발성", "웜업"]
+
+# 팬 채널 곡명이 이 말만 남으면 버린다
+GENERIC_TITLE = ["노래모음", "노래 모음", "playlist", "플레이리스트", "노래", "clip", "클립", "커버", "cover", "라이브"]
 
 BRAND = ["스텔라이브", "stellive", "ステライブ", "stella mode:on", "stella mode", "stellive"]
+
+MEMBER_ALIASES = [
+    ("강지", ["강지", "kangji", "kang ji", "kang-ji"]),
+    ("리제", ["리제", "lize", "rize", "akane lize"]),
+    ("유니", ["유니", "yuni", "ayatsuno yuni"]),
+    ("히나", ["히나", "hina", "shirayuki hina"]),
+    ("린", ["린", "rin", "aokumo rin"]),
+    ("타비", ["타비", "tabi", "arahashi tabi", "arahashi"]),
+    ("시부키", ["시부키", "shibuki", "tenko shibuki"]),
+    ("리코", ["리코", "riko", "yuzuha riko", "yuzuha"]),
+    ("나나", ["나나", "nana", "hanako nana"]),
+    ("메리", ["메리", "mary", "tokino mary"]),
+    ("마시로", ["마시로", "mashiro", "neneko mashiro"]),
+    ("후야", ["후야", "huya", "sakihane huya"]),
+    ("히요리", ["히요리", "hiyori", "hanayo hiyori"]),
+    ("토아", ["토아", "toa", "shizuki toa"]),
+    ("랑", ["랑", "rang", "kogane rang"]),
+]
+
+
+# 이름 일부가 다른 단어와 겹칠 때 (유니버스, 유니콘 …)
+NAME_BLOCK = {
+    "유니": "(?!버스|콘|폼|코드|온|트)",
+    "나나": "(?!무|스)",
+    "메리": "(?!크리스마스)",
+}
 
 
 def norm(text):
@@ -288,12 +347,32 @@ def clean_song_line(name):
     n = re.sub(r"^\d{1,2}:\d{2}(?::\d{2})?\s*", "", n)
     n = re.sub(r"^[|｜\s]+", "", n)
     n = re.sub(r"[♬♪🎵🎶]+", "", n)
-    n = re.sub(r"\s*[🐈🐾🐱]\u200d?[🐈🐾🐱]?\s*", " ", n)
+    n = re.sub(r"\s*[🐈🐾🐱]‍?[🐈🐾🐱]?\s*", " ", n)
     return re.sub(r"\s+", " ", n).strip(" -–—:·.,|/~")
 
 
 def video_is_junk(title):
     return has_any(title, JUNK_VIDEO)
+
+
+def members_in(title):
+    """멤버 이름이 제목에 나온 순서대로. 짧은 이름은 글자 경계를 본다."""
+    low = (title or "").lower()
+    hits = []
+    for canon, aliases in MEMBER_ALIASES:
+        best = None
+        for a in aliases:
+            if a.isascii():
+                m = re.search(r"(?<![a-z0-9])" + re.escape(a) + r"(?![a-z0-9])", low)
+            elif len(a) >= 2:
+                m = re.search(re.escape(a) + NAME_BLOCK.get(a, ""), low)
+            else:
+                m = re.search(r"(?<![가-힣])" + re.escape(a) + r"(?![가-힣])", low)
+            if m and (best is None or m.start() < best):
+                best = m.start()
+        if best is not None:
+            hits.append((best, canon))
+    return [c for _, c in sorted(hits)]
 
 
 def song_title_from_video(title):
@@ -302,10 +381,29 @@ def song_title_from_video(title):
     t = re.sub(r"^(?:\[|【)?(?:MV|M/V|Official(?:\s*(?:MV|Video|Music Video))?|Lyrics?|Music Video|4K|풀버전|Full)(?:\]|】)?\s*", "", t, flags=re.I)
     t = re.sub(r"(?:\[|【)?(?:MV|M/V|Official\s*(?:MV|Video|Music Video)|4K|Full Ver\.?)(?:\]|】)?", "", t, flags=re.I)
     t = re.sub(r"\b(?:cover|커버|カバー|歌ってみた|노래방|가라오케|カラオケ|karaoke)\b", "", t, flags=re.I)
+    t = re.sub(r"(?:불렀습니다|불러봤습니다|불러봄|불러보았다|노래 커버|커버곡|노래해봄|풀버전|정식음원)", "", t)
     t = re.sub(r"[|｜]\s*(?:STELLIVE|스텔라이브).*$", "", t, flags=re.I)
     t = re.sub(r"\s+\[[^\]]*$", "", t)
     t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+【】[]")
     return t or clean_text(title)
+
+
+def fan_song_title(title):
+    """팬 채널 제목에서 멤버 이름과 'cover' 같은 꼬리표를 걷어낸 곡명."""
+    t = title or ""
+    parts = [p for p in re.split(r"\s+[-–—/]\s+|\s*\|\s*", t) if p.strip()]
+    if len(parts) > 1:
+        keep = [p for p in parts if not members_in(p)]
+        t = keep[0] if keep else parts[0]
+    t = re.sub(r"\[(?:가사|해석|가사/해석|클립|full|풀버전|4k|1080p|60fps)[^\]]*\]", " ", t, flags=re.I)
+    t = re.sub(r"\((?:가사|해석|가사/해석|\d{1,2})\)", " ", t)
+    t = re.sub(r"(?:live\s*)?(?:cover|커버|カバー|歌ってみた)\s*\.?", " ", t, flags=re.I)
+    t = re.sub(r"\b(?:clip|클립|라이브|live|축가|듀엣|duet|노래방|가라오케|karaoke|full ver\.?|풀버전|원곡)\b", " ", t, flags=re.I)
+    t = re.sub(r"\b(?:feat|ft)\.?\s+[^,;]+", " ", t, flags=re.I)
+    t = re.sub(r"^\d{4,8}[.\s]?\d{0,2}[.\s]?\d{0,2}\s*", " ", t)
+    t = re.sub(r"[♬♪🎵🎶]", " ", t)
+    t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+【】[]")
+    return t or song_title_from_video(title)
 
 
 def parse_timestamps(description, duration_sec, video_title=""):
@@ -341,12 +439,17 @@ def parse_timestamps(description, duration_sec, video_title=""):
 
 
 def looks_like_song_line(name):
-    """Karaoke chat lists usually read 'artist - song' or a short song title."""
-    low = name.lower()
+    """노래방 채팅/설명란 목록은 보통 '가수 - 곡' 이거나 짧은 곡명이다."""
+    if not name:
+        return False
+    if is_noise(name):
+        return False
     if re.search(r"\s[-–—]\s", name):
         return True
     if re.match(r"^[\w\s]{2,30}\s*/\s*", name):
         return True
+    if re.search(r"(게임|시작|종료|타임라인|챕터|하이라이트|리액션|감상|토크|수다|공지|이벤트)", name):
+        return False
     return len(name) <= 26
 
 
@@ -361,7 +464,15 @@ def classify_main(title, duration_sec):
     if has_any(n, COVER_MARK):
         if duration_sec and duration_sec > 25 * 60:
             return None
+        if duration_sec and duration_sec < 40:
+            return None
         return "cover"
+    # '노래' 한 단어만 있는 짧은 영상도 커버로 (잡담·게임 클립은 제외)
+    if has_any(n, ["노래", "song", "불렀", "부른", "라이브", "live", "축가", "듀엣", "duet", "클립", "clip"]):
+        if has_any(n, WEAK_COVER_BLOCK) or has_any(n, NOISE):
+            return None
+        if duration_sec and 45 <= duration_sec <= 12 * 60:
+            return "cover"
     return None
 
 
@@ -370,17 +481,66 @@ def stream_song_video(title):
     if video_is_junk(title):
         return False
     n = norm(title)
-    if not has_any(n, STREAM_MARK):
+    if not has_any(n, SING_MARK):
         return False
-    if has_any(n, ["노래방 기계", "노래 연습", "발성"]):
+    if has_any(n, SING_BLOCK):
+        return False
+    return True
+
+
+def desc_song_list(title, desc, dur):
+    """설명란 타임스탬프가 곡 목록인지 판단해서 [(초, 곡명)] 을 돌려준다."""
+    if dur < 300 or not desc:
+        return []
+    stamps = parse_timestamps(desc, dur, title)
+    if len(stamps) < 4:
+        return []
+    ratio = sum(1 for _, n in stamps if looks_like_song_line(n)) / len(stamps)
+    if ratio < 0.6:
+        return []
+    if not stream_song_video(title):
+        # 제목에 노래방 표지가 없을 때: 잡담·게임 방송의 챕터 목록을 곡으로 오인하지 않게 한 번 더 본다
+        if has_any(title, NOISE):
+            return []
+        if len(stamps) < 6:
+            return []
+        lengths = sorted(len(n) for _, n in stamps)
+        if lengths[len(lengths) // 2] > 20:
+            return []
+    return stamps
+
+
+def fan_song_video(title):
+    if video_is_junk(title):
+        return False
+    if not has_any(norm(title), FAN_SONG_MARK):
         return False
     return True
 
 
 # ---------------- build ----------------
 
-def load_comments(vid):
-    return None
+def interleave_by_member(ids, videos):
+    """댓글 예산이 멤버 한 명에 몰리지 않게, 멤버별로 옛 영상부터 돌아가며 준다."""
+    groups = {}
+    for vid in ids:
+        groups.setdefault(videos[vid]["member"] or "?", []).append(vid)
+    for g in groups.values():
+        g.sort(key=lambda x: videos[x]["publishedAt"] or "")
+    out = []
+    order = sorted(groups)
+    i = 0
+    while True:
+        added = False
+        for m in order:
+            g = groups[m]
+            if i < len(g):
+                out.append(g[i])
+                added = True
+        if not added:
+            break
+        i += 1
+    return out
 
 
 def build(store):
@@ -393,24 +553,41 @@ def build(store):
         v = videos[vid]
         dur, title, source = v["duration"], v["title"], v["source"]
         thumb = f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg"
+        found = members_in(title)
+        member = v["member"] or (found[0] if found else "")
+        if source == "fan":
+            if v["member"] and v["member"] in found:
+                member = v["member"]
+            elif not member:
+                continue
+        if source == "fan":
+            members = list(dict.fromkeys(found + ([member] if member else [])))
+        else:
+            members = [member] if member else []
         base = {
-            "member": v["member"],
+            "member": member,
+            "members": members,
             "videoId": vid,
             "videoTitle": title,
             "publishedAt": v["publishedAt"],
             "thumbnail": thumb,
             "source": source,
+            "channel": v["channel"],
         }
 
-        if stream_song_video(title) and dur >= 300:
-            stamps = parse_timestamps(v["desc"], dur, title)
-            if len(stamps) >= 4 and sum(1 for _, n in stamps if looks_like_song_line(n)) >= len(stamps) * 0.6:
-                for sec, name in stamps:
-                    songs.append({**base, "id": f"{vid}_{sec}", "title": name, "type": "live_timestamp",
-                                  "startSec": sec, "timeLabel": hhmmss(sec)})
-                continue
-            if source == "replay":
-                comment_targets.append(vid)
+        stamps = desc_song_list(title, v["desc"], dur)
+        if stamps:
+            for sec, name in stamps:
+                songs.append({**base, "id": f"{vid}_{sec}", "title": name, "type": "live_timestamp",
+                              "startSec": sec, "timeLabel": hhmmss(sec)})
+            continue
+
+        if source == "fan":
+            if fan_song_video(title) and (not dur or 30 <= dur <= 15 * 60):
+                ftitle = fan_song_title(title)
+                if ftitle and len(ftitle) >= 3 and not has_any(ftitle.strip(), GENERIC_TITLE):
+                    songs.append({**base, "id": f"{vid}_0", "title": ftitle, "type": "live_clip",
+                                  "startSec": 0, "timeLabel": ""})
             continue
 
         if source == "main":
@@ -418,8 +595,14 @@ def build(store):
             if typ:
                 songs.append({**base, "id": f"{vid}_0", "title": song_title_from_video(title), "type": typ,
                               "startSec": 0, "timeLabel": ""})
+            continue
+
+        # replay: 설명란에 곡 목록이 없으면 댓글 타임스탬프를 본다
+        if dur >= 300 and (stream_song_video(title) or len(parse_timestamps(v["desc"], dur, title)) >= 2):
+            comment_targets.append(vid)
 
     # comments: replay singing streams whose description had no usable chapter list
+    comment_targets = interleave_by_member(comment_targets, videos)
     cpath = os.path.join(CACHE, "comments.json")
     cdata = {}
     if os.path.exists(cpath):
@@ -453,16 +636,11 @@ def build(store):
         if len(got) >= 3:
             for sec, name in got:
                 songs.append({
-                    "id": f"{vid}_{sec}", "title": name, "member": v["member"], "type": "live_timestamp",
-                    "videoId": vid, "videoTitle": v["title"], "startSec": sec, "timeLabel": hhmmss(sec),
-                    "publishedAt": v["publishedAt"], "thumbnail": thumb, "source": v["source"],
+                    "id": f"{vid}_{sec}", "title": name, "member": v["member"], "members": [v["member"]],
+                    "type": "live_timestamp", "videoId": vid, "videoTitle": v["title"], "startSec": sec,
+                    "timeLabel": hhmmss(sec), "publishedAt": v["publishedAt"], "thumbnail": thumb,
+                    "source": v["source"], "channel": v["channel"],
                 })
-        else:
-            songs.append({
-                "id": f"{vid}_0", "title": song_title_from_video(v["title"]), "member": v["member"],
-                "type": "live_clip", "videoId": vid, "videoTitle": v["title"], "startSec": 0,
-                "timeLabel": "", "publishedAt": v["publishedAt"], "thumbnail": thumb, "source": v["source"],
-            })
     if calls:
         os.makedirs(CACHE, exist_ok=True)
         with open(cpath, "w", encoding="utf-8") as f:
@@ -479,16 +657,19 @@ def build(store):
         out.append(s)
     out.sort(key=lambda s: (s["publishedAt"] or ""), reverse=True)
 
-    stats, members = {}, {}
+    stats, members, sources = {}, {}, {}
     for s in out:
         stats[s["type"]] = stats.get(s["type"], 0) + 1
         members[s["member"]] = members.get(s["member"], 0) + 1
+        sources[s["source"]] = sources.get(s["source"], 0) + 1
 
     os.makedirs(DATA, exist_ok=True)
     payload = {
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "total": len(out),
         "stats": stats,
+        "members": members,
+        "sources": sources,
         "songs": out,
     }
     with open(os.path.join(DATA, "songs.json"), "w", encoding="utf-8") as f:
@@ -496,6 +677,7 @@ def build(store):
     log(f"wrote {len(out)} songs -> data/songs.json")
     log("types:", stats)
     log("members:", members)
+    log("sources:", sources)
     log(f"api units used this run ~{units['used']} (comment calls {calls})")
     return payload
 

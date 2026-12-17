@@ -80,6 +80,26 @@
   }
   .chip.on { background: var(--accent-soft); border-color: rgba(139,125,255,.55); color: #cfc8ff; }
   .chip.hidden { display: none; }
+  .chip .n { margin-left: 5px; font-size: 11px; color: var(--dim2); }
+  .chip.on .n { color: #b3a9ff; }
+
+  .stats {
+    margin-top: 10px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--dim2);
+  }
+  .stats b { color: var(--dim); font-weight: 600; }
+  .stats span {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 4px 8px;
+    background: var(--bg-soft);
+  }
+  .sortbar { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 11.5px; color: var(--dim2); }
+  .sortbar .chip { padding: 5px 10px; font-size: 12px; }
   @media (min-width: 700px) {
     .chips { flex-wrap: wrap; overflow: visible; }
   }
@@ -146,6 +166,7 @@
   .badge.cover { color: #c8f0c9; border-color: rgba(120,220,150,.3); background: rgba(120,220,150,.09); }
   .badge.original { color: #ffd7a8; border-color: rgba(255,190,120,.32); background: rgba(255,190,120,.1); }
   .badge.clip { color: #e3c6ff; border-color: rgba(200,150,255,.3); background: rgba(200,150,255,.09); }
+  .badge.fan { color: #9fe3e0; border-color: rgba(120,220,215,.3); background: rgba(120,220,215,.09); }
   .member { font-size: 11.5px; font-weight: 700; }
   .vtitle { margin-top: 3px; font-size: 11px; color: #5f6a7d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions { margin-top: 6px; display: flex; gap: 6px; }
@@ -191,11 +212,16 @@
              autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button class="clear" id="clear" aria-label="지우기">✕</button>
     </div>
+    <div class="stats" id="stats"></div>
   </header>
 
   <div class="filters">
     <div class="chips" id="typeChips"></div>
     <div class="chips" id="memberChips"></div>
+    <div class="sortbar">
+      <span>정렬</span>
+      <div class="chips" id="sortChips"></div>
+    </div>
   </div>
 
   <section class="yt">
@@ -260,9 +286,13 @@ const COLOR = {
 
 const TYPE_LABEL = { cover: "커버", original: "오리지널", live_clip: "라이브 클립", live_timestamp: "라이브" };
 const TYPE_CLASS = { cover: "cover", original: "original", live_clip: "clip", live_timestamp: "time" };
+const SORTS = [
+  { key: "recent", label: "최신순" },
+  { key: "title", label: "곡명순" }
+];
 const PAGE = 40;
 
-const state = { q: "", type: "all", member: "all", songs: [], view: [], shown: 0 };
+const state = { q: "", type: "all", member: "all", sort: "recent", songs: [], view: [], shown: 0, counts: {} };
 
 const el = (id) => document.getElementById(id);
 const norm = (s) => (s || "").toLowerCase()
@@ -278,7 +308,7 @@ function buildChips() {
   TYPES.forEach((t) => {
     const b = document.createElement("button");
     b.className = "chip" + (t.key === "all" ? " on" : "");
-    b.textContent = t.label;
+    b.innerHTML = esc(t.label) + `<span class="n" data-count="${t.key}"></span>`;
     b.onclick = () => { state.type = t.key; markChips(); render(); };
     b.dataset.kind = "type"; b.dataset.key = t.key;
     tBox.appendChild(b);
@@ -287,27 +317,70 @@ function buildChips() {
   MEMBERS.forEach((m) => {
     const b = document.createElement("button");
     b.className = "chip" + (m.key === "all" ? " on" : "");
-    b.textContent = m.label;
+    b.innerHTML = esc(m.label) + `<span class="n" data-count="member:${m.key}"></span>`;
     b.onclick = () => { state.member = m.key; markChips(); render(); };
     b.dataset.kind = "member"; b.dataset.key = m.key;
     mBox.appendChild(b);
   });
+  const sBox = el("sortChips");
+  SORTS.forEach((s) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (s.key === state.sort ? " on" : "");
+    b.textContent = s.label;
+    b.onclick = () => { state.sort = s.key; markChips(); render(); };
+    b.dataset.kind = "sort"; b.dataset.key = s.key;
+    sBox.appendChild(b);
+  });
+}
+
+function typeMatch(s, type) {
+  const t = type || state.type;
+  if (t === "all") return true;
+  if (t === "song") return s.type === "cover" || s.type === "original";
+  if (t === "clip") return s.type === "live_clip";
+  return s.type === "live_timestamp";
+}
+
+function countChips() {
+  const songs = state.songs;
+  const typeCount = { all: songs.length, song: 0, clip: 0, live: 0 };
+  const memberCount = { all: songs.length };
+  for (const s of songs) {
+    if (s.type === "cover" || s.type === "original") typeCount.song++;
+    if (s.type === "live_clip") typeCount.clip++;
+    if (s.type === "live_timestamp") typeCount.live++;
+    for (const m of (s.members && s.members.length ? s.members : [s.member])) {
+      memberCount[m] = (memberCount[m] || 0) + 1;
+    }
+  }
+  state.counts = { type: typeCount, member: memberCount };
+  document.querySelectorAll(".chip .n").forEach((n) => {
+    const key = n.dataset.count;
+    const v = key.startsWith("member:") ? memberCount[key.slice(7)] : typeCount[key];
+    n.textContent = v ? v.toLocaleString() : "";
+  });
+  const st = { cover: 0, original: 0, live_timestamp: 0, live_clip: 0 };
+  for (const s of songs) st[s.type] = (st[s.type] || 0) + 1;
+  const fan = songs.filter((s) => s.source === "fan").length;
+  el("stats").innerHTML =
+    `<span>전체 <b>${songs.length.toLocaleString()}</b></span>` +
+    `<span>커버 <b>${st.cover.toLocaleString()}</b></span>` +
+    `<span>오리지널 <b>${st.original.toLocaleString()}</b></span>` +
+    `<span>라이브 <b>${st.live_timestamp.toLocaleString()}</b></span>` +
+    `<span>클립 <b>${st.live_clip.toLocaleString()}</b></span>` +
+    (fan ? `<span>팬채널 <b>${fan.toLocaleString()}</b></span>` : "");
 }
 
 function markChips() {
   document.querySelectorAll('.chip[data-kind="type"]').forEach((b) => b.classList.toggle("on", b.dataset.key === state.type));
   document.querySelectorAll('.chip[data-kind="member"]').forEach((b) => b.classList.toggle("on", b.dataset.key === state.member));
-}
-
-function typeMatch(s) {
-  if (state.type === "all") return true;
-  if (state.type === "song") return s.type === "cover" || s.type === "original";
-  if (state.type === "clip") return s.type === "live_clip";
-  return s.type === "live_timestamp";
+  document.querySelectorAll('.chip[data-kind="sort"]').forEach((b) => b.classList.toggle("on", b.dataset.key === state.sort));
 }
 
 function memberMatch(s) {
-  return state.member === "all" || s.member === state.member;
+  if (state.member === "all") return true;
+  if (s.members && s.members.length) return s.members.includes(state.member);
+  return s.member === state.member;
 }
 
 function hay(s) {
@@ -382,11 +455,13 @@ function card(s, q) {
   meta.className = "meta";
   const badge = TYPE_CLASS[s.type] || "time";
   const time = s.timeLabel ? `<span class="badge time">${esc(s.timeLabel)}</span>` : "";
+  const fan = s.source === "fan" ? `<span class="badge fan">${esc(s.channel || "팬채널")}</span>` : "";
   meta.innerHTML =
     `<div class="song">${highlight(s.title, q)}</div>` +
     `<div class="sub">` +
       `<span class="member" style="color:${COLOR[s.member] || "#9aa4b8"}">${esc(s.member)}</span>` +
       `<span class="badge ${badge}">${TYPE_LABEL[s.type] || s.type}</span>` +
+      fan +
       time +
       `<span>${fmtDate(s.publishedAt)}</span>` +
     `</div>` +
@@ -442,9 +517,24 @@ function spread(items) {
   return out;
 }
 
+function applySort(items) {
+  const arr = items.slice();
+  if (state.sort === "title") {
+    arr.sort((a, b) => (a.title || "").localeCompare(b.title || "", "ko") ||
+      (b.publishedAt || "").localeCompare(a.publishedAt || ""));
+  } else {
+    arr.sort((a, b) => (b.publishedAt || "").localeCompare(a.publishedAt || ""));
+  }
+  return arr;
+}
+
 function render() {
   const res = search();
-  state.view = state.q.trim() ? res.items : spread(res.items);
+  if (state.q.trim()) {
+    state.view = res.fuzzy && state.sort === "recent" ? res.items : applySort(res.items);
+  } else {
+    state.view = state.sort === "title" ? applySort(res.items) : spread(res.items);
+  }
   state.shown = 0;
 
   el("fuzzyNote").classList.toggle("show", res.fuzzy && res.items.length > 0);
@@ -509,6 +599,7 @@ async function boot() {
     const res = await fetch("data/songs.json", { cache: "no-cache" });
     const data = await res.json();
     state.songs = data.songs || [];
+    countChips();
     el("updated").textContent = `마지막 업데이트 ${fmtStamp(data.generatedAt)} · ${state.songs.length.toLocaleString()}곡 수록`;
     render();
   } catch (e) {
