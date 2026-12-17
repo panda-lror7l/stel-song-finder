@@ -63,6 +63,25 @@
   }
   .search.has-value .clear { display: block; }
 
+  .quickyt {
+    display: none;
+    margin-top: 9px;
+    border: 1px solid rgba(139,125,255,.32);
+    background: rgba(139,125,255,.08);
+    border-radius: 12px;
+    padding: 9px 11px;
+  }
+  .quickyt.show { display: block; }
+  .quickyt .qlabel {
+    font-size: 12px;
+    color: #c9c2ff;
+    margin-bottom: 7px;
+    word-break: break-word;
+  }
+  .quickyt .qlabel b { color: #e6e2ff; font-weight: 700; }
+  .quickyt .qrow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .yt-btn.sm { padding: 6px 10px; font-size: 12px; }
+
   .filters { margin-top: 12px; display: grid; gap: 8px; }
   .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
@@ -212,6 +231,14 @@
              autocapitalize="off" spellcheck="false" enterkeyhint="search">
       <button class="clear" id="clear" aria-label="지우기">✕</button>
     </div>
+    <div class="quickyt" id="quickYt">
+      <div class="qlabel" id="quickLabel"></div>
+      <div class="qrow">
+        <a class="yt-btn sm" id="quickAll" target="_blank" rel="noopener">유튜브 전체 ↗</a>
+        <a class="yt-btn sm" id="quickCover" target="_blank" rel="noopener">커버 ↗</a>
+        <a class="yt-btn sm" id="quickLive" target="_blank" rel="noopener">라이브 ↗</a>
+      </div>
+    </div>
     <div class="stats" id="stats"></div>
   </header>
 
@@ -225,8 +252,8 @@
   </div>
 
   <section class="yt">
-    <h2>🌐 유튜브 전체에서 찾기</h2>
-    <p>여기 없는 팬 클립이나 키리누키는 유튜브에서 바로 찾아요.</p>
+    <h2 id="ytTitle">🌐 유튜브 전체에서 찾기</h2>
+    <p id="ytQuery">여기 없는 팬 클립이나 키리누키는 유튜브에서 바로 찾아요.</p>
     <div class="yt-btns">
       <a class="yt-btn" id="ytAll" target="_blank" rel="noopener">전체 검색 ↗</a>
       <a class="yt-btn" id="ytLive" target="_blank" rel="noopener">노래 · 라이브 ↗</a>
@@ -239,7 +266,8 @@
   <div class="list" id="list"></div>
   <div class="empty" id="empty" style="display:none">
     <b>일치하는 노래가 없어요</b>
-    검색어를 줄이거나 위의 ‘유튜브 전체에서 찾기’를 눌러보세요.
+    검색어를 줄이거나 아래 버튼으로 유튜브에서 바로 찾아보세요.
+    <a class="yt-btn" id="emptyYt" style="margin-top:12px" target="_blank" rel="noopener">유튜브에서 찾기 ↗</a>
   </div>
   <button id="more">더 보기</button>
 
@@ -544,10 +572,33 @@ function render() {
 
   const member = MEMBERS.find((m) => m.key === state.member) || MEMBERS[0];
   const q = state.q.trim();
-  const one = `${member.full} ${q}`.trim();
-  el("ytAll").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(one);
-  el("ytLive").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(one + " 노래 OR 라이브");
-  el("ytClip").href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(one + " cover OR 클립");
+  const brand = member.key === "all" ? "스텔라이브" : `스텔라이브 ${member.label}`;
+  const one = `${brand} ${q}`.replace(/\s+/g, " ").trim();
+  const coverQ = `${brand} ${q} 커버`.replace(/\s+/g, " ").trim();
+  const liveQ = `${brand} ${q} 라이브`.replace(/\s+/g, " ").trim();
+  const yt = (query) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(query);
+
+  el("ytAll").href = yt(one);
+  el("ytLive").href = yt(liveQ);
+  el("ytClip").href = yt(coverQ);
+  el("ytTitle").textContent = q || member.key !== "all" ? `🌐 유튜브에서 “${one}” 찾기` : "🌐 유튜브 전체에서 찾기";
+  el("ytQuery").textContent = q || member.key !== "all"
+    ? "여기 결과에 없거나 다른 버전이 보고 싶으면 유튜브에서 바로 찾아보세요."
+    : "여기 없는 팬 클립이나 키리누키는 유튜브에서 바로 찾아요.";
+
+  const showQuick = !!(q || member.key !== "all");
+  el("quickYt").classList.toggle("show", showQuick);
+  if (showQuick) {
+    el("quickLabel").innerHTML = `유튜브에서 <b>${esc(one)}</b> 찾기`;
+    el("quickAll").href = yt(one);
+    el("quickCover").href = yt(coverQ);
+    el("quickLive").href = yt(liveQ);
+    el("quickAll").textContent = "유튜브 전체 ↗";
+    el("quickCover").textContent = q ? `“${q}” 커버 ↗` : "커버 ↗";
+    el("quickLive").textContent = q ? `“${q}” 라이브 ↗` : "라이브 ↗";
+  }
+  el("emptyYt").href = yt(one);
+  el("emptyYt").textContent = q ? `유튜브에서 “${q}” 찾기 ↗` : "유튜브에서 찾기 ↗";
 
   more();
 }

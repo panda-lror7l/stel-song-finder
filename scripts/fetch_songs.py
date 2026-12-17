@@ -65,14 +65,29 @@ CHANNELS = [
 
 # (channel_id, default member or "", label) — all checked on the live channel page
 FAN_CHANNELS = [
-    ("UCXN7c84ft1lgsO1-PS93yYQ", "리코", "이베리코의 일대기"),      # 리코 클립 팬채널
-    ("UC3ZQgHXwvfU0Aab7Sz8jqig", "리코", "리코의 노래방 아카이브"),  # 리코 라이브 커버만 모으는 팬채널
-    ("UCm4aofdqHmbuqAjaTuyE-Ow", "", "어오세 저장소"),              # 3기 라이브 완곡 저장 팬채널
+    ("UCXN7c84ft1lgsO1-PS93yYQ", "리코", "이베리코의 일대기"),      # 리코 클립
+    ("UC3ZQgHXwvfU0Aab7Sz8jqig", "리코", "리코의 노래방 아카이브"),  # 리코 라이브 커버
+    ("UCm4aofdqHmbuqAjaTuyE-Ow", "", "어오세 저장소"),              # 3기 라이브 완곡
+    ("UCOxPAySO8QqHUQlpiMBIvLg", "", "히나&린 노래 아카이브"),       # 히나·린
+    ("UCGOO_i-GZBGw0zcwocXJYMw", "리제", "리제 노래 아카이브"),      # 리제
+    ("UCoAZ0yRPISZT3jTuLJD2l9g", "시부키", "시부키얏호우"),          # 시부키
+    ("UCKHyVDFH8gxvwem91bdahaw", "마시로", "시로 노래저장소"),       # 마시로
+    ("UC9TXPz9A--ZmDIajoZ8B86A", "메리", "메리메릿치"),             # 메리
+    ("UCJy0HyRg47N3glFYmI47hrg", "메리", "메리마루"),               # 메리
+    ("UCzJXIUpHY5Pb2klkZ-okpLA", "메리", "토키노 메리 팬계정"),       # 메리
+    ("UCorgDgaYZ0ABl-25bmlKbqA", "히요리", "히요리노래모음"),        # 히요리
+    ("UC5AWm5mgrnL6NghNzceEEtA", "나나", "너 나나한테 사로잡힌거야"),  # 나나
+    ("UCJ7BhFpj0kY6LgtoY5aciRw", "", "멋쉬멋쉬룸"),                 # 나나 중심
+    ("UCqzw5-WH7iLU0-svf5-gyhw", "", "레낭의 클립"),               # 여러 멤버 커버
+    ("UC5XHLIjgzAi4YrIQ2qfWCOQ", "", "노래올리는파스텔"),            # 여러 멤버 커버
+    ("UCFPUDOa4VjGr0vc8yL7fElg", "", "버츄얼 음악상자"),              # 버튜버 노래
+    ("UCa3ZJe1WGlUcjROMB8K6ArQ", "", "서트 클립"),                 # 커버·듀엣 편집
+    ("UCnVjXVIc8VtK0CfjC4zscRw", "", "핑크빛 피엔나"),              # 커버 클립
 ]
 
 MAIN_PAGES = 14     # up to ~700 videos per main channel
 REPLAY_PAGES = 22   # up to ~1100 videos per replay channel
-FAN_PAGES = 10      # up to ~500 videos per fan channel
+FAN_PAGES = 8       # up to ~400 videos per fan channel
 
 units = {"used": 0}
 
@@ -269,10 +284,13 @@ SING_MARK = STREAM_MARK + ["노래부르", "노래 부르", "노래불러", "노
 SING_BLOCK = ["노래 추천", "노래 듣", "노래 연습", "발성", "노래방 기계", "노래 이야기",
               "노래 얘기", "노래 소개", "노래 취향", "신청곡 안내", "같이 보", "리액션"]
 
-# 팬 채널: 노래·커버·클립 성격만 골라 담는다
+# 팬 채널: 노래·커버 성격만 골라 담는다 ('클립'·'라이브'만으로는 잡담 클립까지 걸려서 안 씀)
 FAN_SONG_MARK = ["cover", "커버", "カバー", "歌ってみた", "노래", "song", "불렀", "불러", "부른",
-                 "라이브", "live", "축가", "듀엣", "duet", "클립", "clip", "노래방", "가라오케",
-                 "karaoke", "메들리", "メドレー", "원곡"]
+                 "축가", "듀엣", "duet", "노래방", "가라오케", "karaoke", "메들리", "メドレー",
+                 "원곡", "live cover", "라이브 커버", "라이브cover", "livecover"]
+# 팬 채널이라도 곡 영상이 아닌 것
+FAN_SONG_BLOCK = ["순위", "랭킹", "ranking", "top 1", "top10", "top 10", "집계", "리액션", "반응",
+                  "노래 추천", "추천", "모음zip", "노래 모음", "플레이리스트", "playlist"]
 
 # 약한 표지("노래" 한 단어, 12분 이하)를 커버로 볼 때 걸러야 하는 제목
 WEAK_COVER_BLOCK = ["노래 추천", "추천", "연습", "노래방 기계", "노래 듣", "같이 보", "리액션",
@@ -287,20 +305,20 @@ BRAND = ["스텔라이브", "stellive", "ステライブ", "stella mode:on", "st
 
 MEMBER_ALIASES = [
     ("강지", ["강지", "kangji", "kang ji", "kang-ji"]),
-    ("리제", ["리제", "lize", "rize", "akane lize"]),
-    ("유니", ["유니", "yuni", "ayatsuno yuni"]),
-    ("히나", ["히나", "hina", "shirayuki hina"]),
+    ("리제", ["리제", "lize", "rize", "akane lize", "아카네"]),
+    ("유니", ["유니", "yuni", "ayatsuno yuni", "아야츠노"]),
+    ("히나", ["히나", "hina", "shirayuki hina", "시라유키"]),
     ("린", ["린", "rin", "aokumo rin"]),
-    ("타비", ["타비", "tabi", "arahashi tabi", "arahashi"]),
-    ("시부키", ["시부키", "shibuki", "tenko shibuki"]),
-    ("리코", ["리코", "riko", "yuzuha riko", "yuzuha"]),
-    ("나나", ["나나", "nana", "hanako nana"]),
-    ("메리", ["메리", "mary", "tokino mary"]),
-    ("마시로", ["마시로", "mashiro", "neneko mashiro"]),
-    ("후야", ["후야", "huya", "sakihane huya"]),
-    ("히요리", ["히요리", "hiyori", "hanayo hiyori"]),
-    ("토아", ["토아", "toa", "shizuki toa"]),
-    ("랑", ["랑", "rang", "kogane rang"]),
+    ("타비", ["타비", "tabi", "arahashi tabi", "arahashi", "아라하시"]),
+    ("시부키", ["시부키", "shibuki", "tenko shibuki", "텐코"]),
+    ("리코", ["리코", "riko", "yuzuha riko", "yuzuha", "유즈하"]),
+    ("나나", ["나나", "nana", "hanako nana", "하나코나나", "하나코 나나", "하나코"]),
+    ("메리", ["메리", "mary", "tokino mary", "토키노"]),
+    ("마시로", ["마시로", "mashiro", "neneko mashiro", "네네코"]),
+    ("후야", ["후야", "huya", "sakihane huya", "사키하네"]),
+    ("히요리", ["히요리", "hiyori", "hanayo hiyori", "하나요"]),
+    ("토아", ["토아", "toa", "shizuki toa", "시즈키"]),
+    ("랑", ["랑", "rang", "kogane rang", "코가네"]),
 ]
 
 
@@ -390,19 +408,45 @@ def song_title_from_video(title):
 
 def fan_song_title(title):
     """팬 채널 제목에서 멤버 이름과 'cover' 같은 꼬리표를 걷어낸 곡명."""
-    t = title or ""
+    t = (title or "").strip()
+
+    # "[시라유키 히나] 心做し Live Cover", "하나코나나 - LOSER" 처럼 앞에 멤버가 붙은 경우
+    m = re.match(r"^[\[\(【]\s*([^\]\)】]{2,30})\s*[\]\)】]\s*", t)
+    if m and members_in(m.group(1)):
+        t = t[m.end():]
+    m = re.match(r"^((?:[가-힣]{2,6}\s?){1,2})\s*[-–—:·,]\s*", t)
+    if m and members_in(m.group(1)):
+        t = t[m.end():]
+
     parts = [p for p in re.split(r"\s+[-–—/]\s+|\s*\|\s*", t) if p.strip()]
     if len(parts) > 1:
         keep = [p for p in parts if not members_in(p)]
         t = keep[0] if keep else parts[0]
+    else:
+        # 구분자 없이 "아티스트-곡/멤버 Live Cover" 처럼 쓰인 경우
+        seg = re.split(r"\s*/\s*|/", t)
+        if len(seg) > 1:
+            keep = [p for p in seg if not members_in(p)]
+            if keep and len(keep) < len(seg):
+                t = "/".join(keep)
+
+    # 맨 앞에 붙은 멤버 이름("하나코나나 요네즈 켄시 loser")
+    for _, aliases in MEMBER_ALIASES:
+        for a in sorted(aliases, key=len, reverse=True):
+            mm = re.match(r"^\s*" + re.escape(a) + r"\s*[-–—:·,)\]】]?\s*", t, flags=re.I)
+            if mm and mm.end() > 0:
+                t = t[mm.end():]
+                break
+
     t = re.sub(r"\[(?:가사|해석|가사/해석|클립|full|풀버전|4k|1080p|60fps)[^\]]*\]", " ", t, flags=re.I)
-    t = re.sub(r"\((?:가사|해석|가사/해석|\d{1,2})\)", " ", t)
+    t = re.sub(r"\((?:가사|해석|가사/해석|자막|번역|자막,번역|자막|번역|\d{1,2})\)", " ", t)
     t = re.sub(r"(?:live\s*)?(?:cover|커버|カバー|歌ってみた)\s*\.?", " ", t, flags=re.I)
-    t = re.sub(r"\b(?:clip|클립|라이브|live|축가|듀엣|duet|노래방|가라오케|karaoke|full ver\.?|풀버전|원곡)\b", " ", t, flags=re.I)
-    t = re.sub(r"\b(?:feat|ft)\.?\s+[^,;]+", " ", t, flags=re.I)
+    t = re.sub(r"\b(?:clip|클립|라이브|live|축가|듀엣|duet|노래방|가라오케|karaoke|full ver\.?|풀버전|원곡|노래)\b", " ", t, flags=re.I)
+    t = re.sub(r"[【】\[\]]", " ", t)
+    t = re.sub(r"\s*/?\s*\d{4}[\s.-]\d{1,2}[\s.-]\d{1,2}\s*$", " ", t)
     t = re.sub(r"^\d{4,8}[.\s]?\d{0,2}[.\s]?\d{0,2}\s*", " ", t)
     t = re.sub(r"[♬♪🎵🎶]", " ", t)
-    t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+【】[]")
+    t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+")
     return t or song_title_from_video(title)
 
 
@@ -490,7 +534,7 @@ def stream_song_video(title):
 
 def desc_song_list(title, desc, dur):
     """설명란 타임스탬프가 곡 목록인지 판단해서 [(초, 곡명)] 을 돌려준다."""
-    if dur < 300 or not desc:
+    if dur < 300 or not desc or video_is_junk(title):
         return []
     stamps = parse_timestamps(desc, dur, title)
     if len(stamps) < 4:
@@ -513,9 +557,22 @@ def desc_song_list(title, desc, dur):
 def fan_song_video(title):
     if video_is_junk(title):
         return False
-    if not has_any(norm(title), FAN_SONG_MARK):
+    n = norm(title)
+    if has_any(n, FAN_SONG_BLOCK):
         return False
-    return True
+    return has_any(n, FAN_SONG_MARK)
+
+
+def song_stream_hint(title, desc, dur):
+    """다시보기에서 댓글 타임스탬프를 뒤질 만한 영상인지. 게임·잡담 방송은 걸러진다."""
+    if stream_song_video(title):
+        return True
+    if dur < 300 or has_any(title, NOISE):
+        return False
+    stamps = parse_timestamps(desc, dur, title)
+    if len(stamps) < 4:
+        return False
+    return sum(1 for _, n in stamps if looks_like_song_line(n)) >= len(stamps) * 0.6
 
 
 # ---------------- build ----------------
@@ -598,7 +655,7 @@ def build(store):
             continue
 
         # replay: 설명란에 곡 목록이 없으면 댓글 타임스탬프를 본다
-        if dur >= 300 and (stream_song_video(title) or len(parse_timestamps(v["desc"], dur, title)) >= 2):
+        if song_stream_hint(title, v["desc"], dur):
             comment_targets.append(vid)
 
     # comments: replay singing streams whose description had no usable chapter list
@@ -632,6 +689,7 @@ def build(store):
         got = []
         for text in cdata[vid]:
             got.extend(parse_timestamps(text, v["duration"], v["title"]))
+        got = [(sec, name) for sec, name in got if looks_like_song_line(name)]
         thumb = f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg"
         if len(got) >= 3:
             for sec, name in got:
