@@ -418,17 +418,22 @@ def fan_song_title(title):
     if m and members_in(m.group(1)):
         t = t[m.end():]
 
-    parts = [p for p in re.split(r"\s+[-–—/]\s+|\s*\|\s*", t) if p.strip()]
-    if len(parts) > 1:
-        keep = [p for p in parts if not members_in(p)]
-        t = keep[0] if keep else parts[0]
-    else:
-        # 구분자 없이 "아티스트-곡/멤버 Live Cover" 처럼 쓰인 경우
-        seg = re.split(r"\s*/\s*|/", t)
-        if len(seg) > 1:
-            keep = [p for p in seg if not members_in(p)]
-            if keep and len(keep) < len(seg):
-                t = "/".join(keep)
+    bars = [p for p in re.split(r"\s*\|\s*", t) if p.strip()]
+    if len(bars) > 1:
+        keepb = [p for p in bars if not members_in(p)]
+        if keepb and len(keepb) < len(bars):
+            t = " ".join(keepb)
+
+    dash = [p for p in re.split(r"\s+[-–—]\s+", t) if p.strip()]
+    if len(dash) > 1:
+        keepd = [p for p in dash if not members_in(p)]
+        if len(keepd) < len(dash):
+            t = keepd[0] if keepd else dash[0]
+
+    # "MILLENNIUM PARADE-U/하나코 나나 Live Cover" 처럼 곡/멤버로 쓰인 경우만
+    seg = [p for p in re.split(r"\s*/\s*", t) if p.strip()]
+    if len(seg) > 1 and members_in(seg[-1]):
+        t = "/".join(seg[:-1])
 
     # 맨 앞에 붙은 멤버 이름("하나코나나 요네즈 켄시 loser")
     for _, aliases in MEMBER_ALIASES:
