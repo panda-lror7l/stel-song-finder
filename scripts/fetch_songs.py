@@ -416,6 +416,7 @@ def song_title_from_video(title):
 def fan_song_title(title):
     """팬 채널 제목에서 멤버 이름과 'cover' 같은 꼬리표를 걷어낸 곡명."""
     t = (title or "").strip()
+    t = re.sub(r"^\[?\s*\d{4}[-.\s]\d{1,2}[-.\s]\d{1,2}\s*\]?\s*", "", t)
 
     # "[시라유키 히나] 心做し Live Cover", "하나코나나 - LOSER" 처럼 앞에 멤버가 붙은 경우
     m = re.match(r"^[\[\(【]\s*([^\]\)】]{2,30})\s*[\]\)】]\s*", t)
@@ -458,7 +459,7 @@ def fan_song_title(title):
     t = re.sub(r"\s*/?\s*\d{4}[\s.-]\d{1,2}[\s.-]\d{1,2}\s*$", " ", t)
     t = re.sub(r"^\d{4,8}[.\s]?\d{0,2}[.\s]?\d{0,2}\s*", " ", t)
     t = re.sub(r"[♬♪🎵🎶]", " ", t)
-    t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+")
+    t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+「」")
     return t or song_title_from_video(title)
 
 
