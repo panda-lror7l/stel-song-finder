@@ -407,6 +407,7 @@ def song_title_from_video(title):
     t = re.sub(r"(?:불렀습니다|불러봤습니다|불러봄|불러보았다|노래 커버|커버곡|노래해봄|풀버전|정식음원)", "", t)
     t = re.sub(r"[|｜]\s*(?:STELLIVE|스텔라이브).*$", "", t, flags=re.I)
     t = re.sub(r"\s+\[[^\]]*$", "", t)
+    t = re.sub(r"\s*(?:노래를|노래도|곡을|노래)\s*[!?.]*\s*$", "", t)
     t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+【】[]")
     t = strip_member_credit(t) or t
     return t or clean_text(title)
@@ -532,13 +533,13 @@ def classify_main(title, duration_sec):
     if duration_sec and 60 <= duration_sec <= 12 * 60 and members_in(title) \
             and strip_member_credit(title) != title.strip():
         if not has_any(n, NOISE) and not has_any(n, WEAK_COVER_BLOCK) \
-                and not re.search(r"[?!]|\.\.\.|…", title):
+                and not re.search(r"\?|\.\.\.|…", title):
             return "cover"
     # '노래' 한 단어만 있는 짧은 영상도 커버로 (잡담·게임 클립은 제외)
     if has_any(n, ["노래", "song", "불렀", "부른", "라이브", "live", "축가", "듀엣", "duet", "클립", "clip"]):
         if has_any(n, WEAK_COVER_BLOCK) or has_any(n, NOISE):
             return None
-        if re.search(r"[?!]|\.\.\.|…", title):
+        if re.search(r"\?|\.\.\.|…", title):
             return None
         # 곡명 구조('가수 - 곡')나 커버·노래방 표지가 있을 때만 곡으로 본다
         if not (has_any(n, ["cover", "커버", "カバー", "歌ってみた", "노래방", "가라오케", "カラオケ", "karaoke"])
@@ -620,6 +621,7 @@ def strip_member_credit(title):
             pat = re.escape(a)
             t = re.sub(r"^\s*" + pat + r"\s*[-–—:|]\s*", "", t, flags=re.I)
             t = re.sub(r"\s*[-–—:|]\s*" + pat + r"\s*$", "", t, flags=re.I)
+            t = re.sub(r"\s+" + pat + r"\s*$", "", t, flags=re.I)
     return t.strip()
 
 
