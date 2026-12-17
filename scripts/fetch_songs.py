@@ -64,7 +64,9 @@ CHANNELS = [
 ]
 
 # (channel_id, default member or "", label) — all checked on the live channel page
+# 곡 하나만 잘라 올리는 채널은 네 번째 값에 "songs"를 붙인다 (제목에 'cover' 같은 말이 없어도 곡으로 담는다)
 FAN_CHANNELS = [
+    ("UCOFsXQb2-VOxdLseDjf2ByQ", "강지", "sinroni", "songs"),      # 강지 노래 클립
     ("UCXN7c84ft1lgsO1-PS93yYQ", "리코", "이베리코의 일대기"),      # 리코 클립
     ("UC3ZQgHXwvfU0Aab7Sz8jqig", "리코", "리코의 노래방 아카이브"),  # 리코 라이브 커버
     ("UCm4aofdqHmbuqAjaTuyE-Ow", "", "어오세 저장소"),              # 3기 라이브 완곡
@@ -85,9 +87,9 @@ FAN_CHANNELS = [
     ("UCnVjXVIc8VtK0CfjC4zscRw", "", "핑크빛 피엔나"),              # 커버 클립
 ]
 
-MAIN_PAGES = 14     # up to ~700 videos per main channel
+MAIN_PAGES = 46     # up to ~2,300 videos per main channel (강지 본채널은 2,186개라 옛 커버까지 담으려면 필요)
 REPLAY_PAGES = 22   # up to ~1100 videos per replay channel
-FAN_PAGES = 8       # up to ~400 videos per fan channel
+FAN_PAGES = 12      # up to ~600 videos per fan channel
 
 units = {"used": 0}
 
@@ -181,6 +183,7 @@ def collect():
     targets = [(c[0], c[1], c[2], MAIN_PAGES if c[2] == "main" else REPLAY_PAGES) for c in CHANNELS]
     targets += [(c[0], c[1], "fan", FAN_PAGES) for c in FAN_CHANNELS]
     labels = {c[0]: c[2] for c in FAN_CHANNELS}
+    song_only = {c[0] for c in FAN_CHANNELS if len(c) > 3 and c[3] == "songs"}
 
     log("== channels ==")
     ch_meta = {}
@@ -218,6 +221,7 @@ def collect():
                 "source": source,
                 "channel": labels.get(cid) or meta["title"],
                 "duration": 0,
+                "songOnly": cid in song_only or bool((videos.get(vid) or {}).get("songOnly")),
             }
     log(f"  unique videos: {len(videos)} units={units['used']}")
 
@@ -398,11 +402,13 @@ def song_title_from_video(title):
     t = re.sub(r"^【[^】]*】\s*", "", t)
     t = re.sub(r"^(?:\[|【)?(?:MV|M/V|Official(?:\s*(?:MV|Video|Music Video))?|Lyrics?|Music Video|4K|풀버전|Full)(?:\]|】)?\s*", "", t, flags=re.I)
     t = re.sub(r"(?:\[|【)?(?:MV|M/V|Official\s*(?:MV|Video|Music Video)|4K|Full Ver\.?)(?:\]|】)?", "", t, flags=re.I)
+    t = re.sub(r"\[\s*(?:original|오리지널|オリジナル)\s*\]", "", t, flags=re.I)
     t = re.sub(r"\b(?:cover|커버|カバー|歌ってみた|노래방|가라오케|カラオケ|karaoke)\b", "", t, flags=re.I)
     t = re.sub(r"(?:불렀습니다|불러봤습니다|불러봄|불러보았다|노래 커버|커버곡|노래해봄|풀버전|정식음원)", "", t)
     t = re.sub(r"[|｜]\s*(?:STELLIVE|스텔라이브).*$", "", t, flags=re.I)
     t = re.sub(r"\s+\[[^\]]*$", "", t)
     t = re.sub(r"\s+", " ", t).strip(" -–—:·.,|/+【】[]")
+    t = strip_member_credit(t) or t
     return t or clean_text(title)
 
 
@@ -516,6 +522,12 @@ def classify_main(title, duration_sec):
         if duration_sec and duration_sec < 40:
             return None
         return "cover"
+    # '강지 - 눈꽃', '그리운 날, 그리운 널 - 강지'처럼 곡 제목에 멤버 이름만 붙은 곡
+    # ('cover'·'노래' 같은 말이 없어도 곡 영상이다)
+    if duration_sec and 60 <= duration_sec <= 12 * 60 and members_in(title) \
+            and strip_member_credit(title) != title.strip():
+        if not has_any(n, NOISE) and not has_any(n, WEAK_COVER_BLOCK):
+            return "cover"
     # '노래' 한 단어만 있는 짧은 영상도 커버로 (잡담·게임 클립은 제외)
     if has_any(n, ["노래", "song", "불렀", "부른", "라이브", "live", "축가", "듀엣", "duet", "클립", "clip"]):
         if has_any(n, WEAK_COVER_BLOCK) or has_any(n, NOISE):
@@ -577,6 +589,28 @@ def fan_song_video(title):
     return has_any(n, FAN_SONG_MARK)
 
 
+def song_clip_video(title, duration_sec, found):
+    """곡 하나만 잘라 올리는 채널용: 제목에 멤버가 있고 길이가 곡 길이면 곡으로 본다."""
+    if not found or video_is_junk(title):
+        return False
+    if has_any(title, FAN_SONG_BLOCK):
+        return False
+    if duration_sec and not (30 <= duration_sec <= 12 * 60):
+        return False
+    return True
+
+
+def strip_member_credit(title):
+    """'강지 - 눈꽃', '그리운 날 - 강지'처럼 끝이나 앞에 붙은 멤버 이름을 걷어낸다."""
+    t = (title or "").strip()
+    for _, aliases in MEMBER_ALIASES:
+        for a in sorted(aliases, key=len, reverse=True):
+            pat = re.escape(a)
+            t = re.sub(r"^\s*" + pat + r"\s*[-–—:|]\s*", "", t, flags=re.I)
+            t = re.sub(r"\s*[-–—:|]\s*" + pat + r"\s*$", "", t, flags=re.I)
+    return t.strip()
+
+
 def song_stream_hint(title, desc, dur):
     """다시보기에서 댓글 타임스탬프를 뒤질 만한 영상인지. 노래 키워드가 없으면 댓글은 보지 않는다."""
     return dur >= 300 and stream_song_video(title)
@@ -620,10 +654,14 @@ def build(store):
         found = members_in(title)
         member = v["member"] or (found[0] if found else "")
         if source == "fan":
-            if v["member"] and v["member"] in found:
-                member = v["member"]
+            if found:
+                # 채널 기본 멤버와 제목 속 멤버가 다르면 제목을 따른다 (여러 멤버 곡을 모으는 채널)
+                member = v["member"] if v["member"] in found else found[0]
             elif not member:
                 continue
+        elif member == "공식" and found:
+            # 공식 채널 곡은 제목에 이름이 있으면 그 멤버 곡으로 보여 준다
+            member = found[0]
         if source == "fan":
             members = list(dict.fromkeys(found + ([member] if member else [])))
         else:
@@ -647,7 +685,8 @@ def build(store):
             continue
 
         if source == "fan":
-            if fan_song_video(title) and (not dur or 30 <= dur <= 15 * 60):
+            keep = song_clip_video(title, dur, found) if v.get("songOnly") else fan_song_video(title)
+            if keep and (not dur or 30 <= dur <= 15 * 60):
                 ftitle = fan_song_title(title)
                 if ftitle and len(ftitle) >= 3 and not has_any(ftitle.strip(), GENERIC_TITLE):
                     songs.append({**base, "id": f"{vid}_0", "title": ftitle, "type": "live_clip",
@@ -657,7 +696,10 @@ def build(store):
         if source == "main":
             typ = classify_main(title, dur)
             if typ:
-                songs.append({**base, "id": f"{vid}_0", "title": song_title_from_video(title), "type": typ,
+                # 듀엣·합창은 제목에 나온 멤버 모두로 검색되게
+                duet = list(dict.fromkeys(found + ([member] if member else [])))
+                songs.append({**base, "members": duet, "id": f"{vid}_0",
+                              "title": song_title_from_video(title), "type": typ,
                               "startSec": 0, "timeLabel": ""})
             continue
 
