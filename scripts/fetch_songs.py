@@ -532,6 +532,11 @@ def stream_song_video(title):
     return True
 
 
+# 방송 챕터 목록에 자주 나오는 말 (곡 목록과 구분할 때만 쓴다)
+CHAPTER_WORD = ["시작", "등장", "플레이", "맞추기", "랭크", "인터뷰", "결과", "마이크", "방종",
+                "잡담", "휴식", "이동", "대기", "준비", "오픈", "엔딩", "인트로", "타임라인", "챕터"]
+
+
 def desc_song_list(title, desc, dur):
     """설명란 타임스탬프가 곡 목록인지 판단해서 [(초, 곡명)] 을 돌려준다."""
     if dur < 300 or not desc or video_is_junk(title):
@@ -543,13 +548,17 @@ def desc_song_list(title, desc, dur):
     if ratio < 0.6:
         return []
     if not stream_song_video(title):
-        # 제목에 노래방 표지가 없을 때: 잡담·게임 방송의 챕터 목록을 곡으로 오인하지 않게 한 번 더 본다
+        # 제목에 노래 표지가 없을 때: 게임·잡담 방송의 챕터 목록과 구분한다
         if has_any(title, NOISE):
             return []
-        if len(stamps) < 6:
+        if re.search(r"타임라인|timeline|챕터|chapter", desc, re.I):
+            return []
+        if len(stamps) < 20:
             return []
         lengths = sorted(len(n) for _, n in stamps)
-        if lengths[len(lengths) // 2] > 20:
+        if lengths[len(lengths) // 2] > 16:
+            return []
+        if sum(1 for _, n in stamps if has_any(n, CHAPTER_WORD)) > len(stamps) * 0.3:
             return []
     return stamps
 
@@ -564,15 +573,8 @@ def fan_song_video(title):
 
 
 def song_stream_hint(title, desc, dur):
-    """다시보기에서 댓글 타임스탬프를 뒤질 만한 영상인지. 게임·잡담 방송은 걸러진다."""
-    if stream_song_video(title):
-        return True
-    if dur < 300 or has_any(title, NOISE):
-        return False
-    stamps = parse_timestamps(desc, dur, title)
-    if len(stamps) < 4:
-        return False
-    return sum(1 for _, n in stamps if looks_like_song_line(n)) >= len(stamps) * 0.6
+    """다시보기에서 댓글 타임스탬프를 뒤질 만한 영상인지. 노래 키워드가 없으면 댓글은 보지 않는다."""
+    return dur >= 300 and stream_song_video(title)
 
 
 # ---------------- build ----------------
